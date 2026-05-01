@@ -15,36 +15,25 @@ class PrejuizosRepo(CsvRepo):
     fieldnames = ["portfolio_id", "categoria", "valor"]
 
     def save(self, prejuizo: PrejuizoAcumulado) -> None:
-        rows = self.read_all()
-        row = {
-            "portfolio_id": prejuizo.portfolio_id,
-            "categoria": prejuizo.categoria,
-            "valor": str(prejuizo.valor),
-        }
-        for i, r in enumerate(rows):
-            if r["portfolio_id"] == prejuizo.portfolio_id and r["categoria"] == prejuizo.categoria:
-                rows[i] = row
-                break
-        else:
-            rows.append(row)
-        self.write_all(rows)
+        self._upsert(self._to_row(prejuizo), ["portfolio_id", "categoria"])
 
     def get(self, portfolio_id: str, categoria: str) -> PrejuizoAcumulado | None:
         for r in self.read_all():
             if r["portfolio_id"] == portfolio_id and r["categoria"] == categoria:
-                return PrejuizoAcumulado(
-                    portfolio_id=r["portfolio_id"],
-                    categoria=r["categoria"],
-                    valor=Decimal(r["valor"]),
-                )
+                return self._from_row(r)
         return None
 
     def get_all(self) -> list[PrejuizoAcumulado]:
-        return [
-            PrejuizoAcumulado(
-                portfolio_id=r["portfolio_id"],
-                categoria=r["categoria"],
-                valor=Decimal(r["valor"]),
-            )
-            for r in self.read_all()
-        ]
+        return [self._from_row(r) for r in self.read_all()]
+
+    @staticmethod
+    def _to_row(p: PrejuizoAcumulado) -> dict:
+        return {"portfolio_id": p.portfolio_id, "categoria": p.categoria, "valor": str(p.valor)}
+
+    @staticmethod
+    def _from_row(r: dict) -> PrejuizoAcumulado:
+        return PrejuizoAcumulado(
+            portfolio_id=r["portfolio_id"],
+            categoria=r["categoria"],
+            valor=Decimal(r["valor"]),
+        )

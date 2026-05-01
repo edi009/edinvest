@@ -9,15 +9,7 @@ class CotacoesCacheRepo(CsvRepo):
     fieldnames = ["ticker", "preco", "timestamp", "fonte"]
 
     def save(self, cotacao: Cotacao) -> None:
-        rows = self.read_all()
-        row = self._to_row(cotacao)
-        for i, r in enumerate(rows):
-            if r["ticker"] == cotacao.ticker:
-                rows[i] = row
-                break
-        else:
-            rows.append(row)
-        self.write_all(rows)
+        self._upsert(self._to_row(cotacao), "ticker")
 
     def get(self, ticker: str) -> Cotacao | None:
         for r in self.read_all():

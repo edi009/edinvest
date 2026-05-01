@@ -31,6 +31,16 @@ class CsvRepo:
                 writer.writerows(rows)
             os.replace(tmp, self.path)
         except Exception:
-            if tmp.exists():
-                tmp.unlink()
+            tmp.unlink(missing_ok=True)
             raise
+
+    def _upsert(self, row: dict, keys: str | list[str]) -> None:
+        key_list = [keys] if isinstance(keys, str) else list(keys)
+        rows = self.read_all()
+        for i, r in enumerate(rows):
+            if all(r[k] == row[k] for k in key_list):
+                rows[i] = row
+                break
+        else:
+            rows.append(row)
+        self.write_all(rows)
