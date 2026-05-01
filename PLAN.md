@@ -136,7 +136,7 @@ Usar **Decimal** (não float) para todos os valores monetários. Usar **datetime
 
 ---
 
-## Fase 3 — Operações, preço médio e proventos
+## Fase 3 — Operações, preço médio e proventos ✅ CONCLUÍDA
 
 **Objetivo:** cálculos fiscais/contábeis corretos para compras, vendas, bonificações e proventos.
 
