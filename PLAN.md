@@ -99,7 +99,7 @@ Usar **Decimal** (não float) para todos os valores monetários. Usar **datetime
 
 ---
 
-## Fase 1 — Fundação do projeto
+## Fase 1 — Fundação do projeto ✅ CONCLUÍDA
 
 **Objetivo:** repositório executável, com ambiente instalável em 1 comando e CI local (lint + testes) verde.
 
@@ -117,7 +117,7 @@ Usar **Decimal** (não float) para todos os valores monetários. Usar **datetime
 
 ---
 
-## Fase 2 — Domínio e persistência CSV
+## Fase 2 — Domínio e persistência CSV ✅ CONCLUÍDA
 
 **Objetivo:** modelo de domínio puro + camada de persistência CSV idempotente. Sem UI ainda.
 
