@@ -30,8 +30,8 @@ class PortfolioScreen(Screen):
                 id="port-titulo",
             )
             yield DataTable(id="tabela-ativos")
-            yield Label("[bold]Alocação Real vs Meta:[/bold]", markup=True)
-            yield Label("", id="barra-alocacao")
+            yield Label("[bold]Rebalanceamento Sugerido:[/bold]", markup=True)
+            yield Label("", id="rebalanceamento", markup=True)
         yield Footer()
 
     def on_mount(self) -> None:
@@ -59,7 +59,9 @@ class PortfolioScreen(Screen):
         from edinvest.storage.cotacoes_cache import CotacoesCacheRepo
         from edinvest.storage.portfolios_repo import PortfolioMetasRepo
         from edinvest.services.preco_medio import calcular_posicao
+        from edinvest.services.rebalanceamento import PosicaoClasse, calcular_rebalanceamento
         from edinvest.domain.operacao import TipoOperacao
+        from edinvest.domain.ativo import ClasseAtivo
 
         ops_repo = OperacoesRepo(data_dir / "operacoes.csv")
         ativos_repo = AtivosRepo(data_dir / "ativos.csv")
@@ -68,7 +70,8 @@ class PortfolioScreen(Screen):
 
         ops = ops_repo.get_by_portfolio(self._portfolio.id)
         cotacoes = {c.ticker: c for c in cotacoes_repo.get_all()}
-        metas = {m.classe: m.percentual for m in metas_repo.get_metas(self._portfolio.id)}
+        metas_list = metas_repo.get_metas(self._portfolio.id)
+        metas = {m.classe: m.percentual for m in metas_list}
 
         tickers = {
             op.ticker
@@ -83,6 +86,7 @@ class PortfolioScreen(Screen):
         table = self.query_one("#tabela-ativos", DataTable)
         total = Decimal("0")
         rows = []
+        posicoes_rebal: list[PosicaoClasse] = []
 
         for ticker in sorted(tickers):
             ticker_ops = [op for op in ops if op.ticker == ticker]
@@ -90,7 +94,7 @@ class PortfolioScreen(Screen):
             if posicao.quantidade <= Decimal("0"):
                 continue
             ativo = ativos_repo.get_by_ticker(ticker)
-            classe = ativo.classe.value if ativo else "—"
+            classe_str = ativo.classe.value if ativo else "—"
             quote = cotacoes.get(ticker)
             preco = quote.preco if quote else Decimal("0")
             valor = posicao.quantidade * preco
@@ -99,24 +103,45 @@ class PortfolioScreen(Screen):
                 ((preco - posicao.preco_medio) / posicao.preco_medio * 100)
                 if posicao.preco_medio > 0 else Decimal("0")
             )
-            rows.append((ticker, classe, posicao.quantidade, preco, valor, var))
+            rows.append((ticker, classe_str, posicao.quantidade, posicao.preco_medio, preco, valor, var))
+            if ativo:
+                posicoes_rebal.append(PosicaoClasse(
+                    ticker=ticker, classe=ativo.classe, valor=valor
+                ))
 
-        for ticker, classe, qtd, preco, valor, var in rows:
+        for ticker, classe_str, qtd, pm, preco, valor, var in rows:
             peso = (valor / total * 100) if total > 0 else Decimal("0")
-            meta = metas.get(
-                next(
-                    (m for m in metas if m.value == classe), None  # type: ignore
-                ),
-                Decimal("0"),
-            )
+            try:
+                classe_enum = next(
+                    (k for k in metas if k.value == classe_str), None
+                )
+                meta = metas.get(classe_enum, Decimal("0")) if classe_enum else Decimal("0")
+            except Exception:
+                meta = Decimal("0")
             desvio = peso - meta if meta else Decimal("0")
-            pm = calcular_posicao(
-                [op for op in ops if op.ticker == ticker]
-            ).preco_medio
             sign = "+" if var >= 0 else ""
             table.add_row(
-                ticker, classe, f"{qtd:.0f}", f"{pm:.2f}",
+                ticker, classe_str, f"{qtd:.0f}", f"{pm:.2f}",
                 f"{preco:.2f}", f"{sign}{var:.1f}%",
                 f"{valor:,.2f}", f"{peso:.1f}%",
                 f"{meta:.1f}%", f"{desvio:+.1f}%",
             )
+
+        # Rebalancing suggestions
+        if metas and posicoes_rebal:
+            resultado = calcular_rebalanceamento(posicoes_rebal, metas)
+            lines: list[str] = []
+            for sug in resultado.sugestoes_classe:
+                ajuste = sug.ajuste_recomendado
+                if abs(ajuste) < Decimal("0.01"):
+                    continue
+                if ajuste > 0:
+                    cor, sinal, acao = "green", "+", "COMPRAR"
+                else:
+                    cor, sinal, acao = "red", "", "VENDER"
+                lines.append(
+                    f"[{cor}]{sug.classe.value:<10} {acao} R$ {abs(ajuste):>10,.2f}"
+                    f"  (atual {sug.peso_atual:.1f}% → meta {sug.meta:.1f}%)[/{cor}]"
+                )
+            lbl = self.query_one("#rebalanceamento", Label)
+            lbl.update("\n".join(lines) if lines else "[dim]Alocação alinhada com a meta.[/dim]")

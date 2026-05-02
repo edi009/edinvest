@@ -20,4 +20,4 @@ run:
 	$(PYTHON) -m edinvest
 
 dist:
-	.venv/bin/pyinstaller --onefile --name edinvest src/edinvest/__main__.py
+	.venv/bin/pyinstaller edinvest.spec --distpath dist --workpath build/pyinstaller

@@ -244,7 +244,7 @@ Usar **Decimal** (não float) para todos os valores monetários. Usar **datetime
 
 ---
 
-## Fase 8 — Rebalanceamento, comparativos e packaging
+## Fase 8 — Rebalanceamento, comparativos e packaging ✅ CONCLUÍDA
 
 **Objetivo:** fechar o MVP com dashboards completos e executável distribuível.
 

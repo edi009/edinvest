@@ -39,7 +39,7 @@ data/
 Thumbs.db
 
 # PyInstaller
-*.spec
+# edinvest.spec is tracked intentionally
 dist/
 
 # Diretórios

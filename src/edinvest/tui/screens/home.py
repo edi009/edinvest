@@ -6,6 +6,22 @@ from textual.screen import Screen
 from textual.widgets import DataTable, Footer, Header, Label
 from textual.containers import VerticalScroll
 
+_BAR_WIDTH = 30
+_CORES_CLASSE = {
+    "ACAO": "green",
+    "FII": "blue",
+    "ETF_RV": "yellow",
+    "ETF_RF": "cyan",
+    "BDR": "magenta",
+    "TESOURO": "red",
+    "RF_PRIVADA": "white",
+}
+
+
+def _barra_ascii(percentual: Decimal, largura: int = _BAR_WIDTH) -> str:
+    filled = int(percentual * largura / 100)
+    return "█" * filled + "░" * (largura - filled)
+
 
 class HomeScreen(Screen):
     """Tela inicial — patrimônio total e distribuição."""
@@ -16,12 +32,9 @@ class HomeScreen(Screen):
             yield Label("Patrimônio Total: R$ —", id="patrimonio-total")
             yield Label("[bold]Por Portfólio:[/bold]", markup=True)
             yield DataTable(id="tabela-portfolios")
-            yield Label("[bold]Por Classe:[/bold]", markup=True)
+            yield Label("[bold]Alocação por Classe:[/bold]", markup=True)
             yield DataTable(id="tabela-classes")
-            yield Label(
-                "[dim]── Gráfico IBOV/IPCA disponível em versão futura ──[/dim]",
-                markup=True,
-            )
+            yield Label("", id="barras-classes", markup=True)
         yield Footer()
 
     def on_mount(self) -> None:
@@ -100,9 +113,20 @@ class HomeScreen(Screen):
         for nome, valor in portfolio_values:
             port_table.add_row(nome, f"{valor:,.2f}")
 
+        barras_lines: list[str] = []
         for classe, valor in sorted(class_values.items()):
             peso = (valor / total * 100) if total > 0 else Decimal("0")
             classes_table.add_row(classe, f"{valor:,.2f}", f"{peso:.1f}%")
+            cor = _CORES_CLASSE.get(classe, "white")
+            barra = _barra_ascii(peso)
+            barras_lines.append(
+                f"[{cor}]{classe:<10}[/{cor}] [{cor}]{barra}[/{cor}] {peso:5.1f}%"
+            )
+
+        if barras_lines:
+            self.query_one("#barras-classes", Label).update(
+                "\n".join(barras_lines)
+            )
 
         self.query_one("#patrimonio-total", Label).update(
             f"Patrimônio Total: R$ {total:,.2f}"
