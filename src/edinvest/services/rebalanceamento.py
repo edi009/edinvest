@@ -4,6 +4,9 @@ from decimal import Decimal
 
 from edinvest.domain.ativo import ClasseAtivo
 
+_ZERO = Decimal("0")
+_HUNDRED = Decimal("100")
+
 
 @dataclass(frozen=True)
 class PosicaoClasse:
@@ -40,11 +43,11 @@ class ResultadoRebalanceamento:
 def calcular_rebalanceamento(
     posicoes: list[PosicaoClasse],
     metas: dict[ClasseAtivo, Decimal],
-    aporte: Decimal = Decimal("0"),
+    aporte: Decimal = _ZERO,
 ) -> ResultadoRebalanceamento:
     if not posicoes and not metas:
         return ResultadoRebalanceamento(
-            total_patrimonio=Decimal("0"),
+            total_patrimonio=_ZERO,
             sugestoes_classe=[],
             sugestoes_ativo=[],
         )
@@ -52,21 +55,19 @@ def calcular_rebalanceamento(
     total_atual = sum(p.valor for p in posicoes)
     total_novo = total_atual + aporte
 
-    # Aggregate value per class
-    valor_por_classe: dict[ClasseAtivo, Decimal] = defaultdict(lambda: Decimal("0"))
+    valor_por_classe: dict[ClasseAtivo, Decimal] = defaultdict(lambda: _ZERO)
     for p in posicoes:
         valor_por_classe[p.classe] += p.valor
 
-    # All classes that appear in either positions or targets
     todas_classes = set(valor_por_classe.keys()) | set(metas.keys())
 
     sugestoes_classe: list[SugestaoClasse] = []
     for classe in sorted(todas_classes, key=lambda c: c.value):
-        valor_atual = valor_por_classe.get(classe, Decimal("0"))
-        meta = metas.get(classe, Decimal("0"))
-        peso_atual = (valor_atual / total_atual * 100) if total_atual > Decimal("0") else Decimal("0")
+        valor_atual = valor_por_classe.get(classe, _ZERO)
+        meta = metas.get(classe, _ZERO)
+        peso_atual = (valor_atual / total_atual * _HUNDRED) if total_atual > _ZERO else _ZERO
         desvio = peso_atual - meta
-        valor_meta = total_novo * meta / Decimal("100") if total_novo > Decimal("0") else Decimal("0")
+        valor_meta = total_novo * meta / _HUNDRED if total_novo > _ZERO else _ZERO
         ajuste = valor_meta - valor_atual
 
         sugestoes_classe.append(SugestaoClasse(
@@ -78,9 +79,10 @@ def calcular_rebalanceamento(
             ajuste_recomendado=ajuste,
         ))
 
-    # Within-class prioritization: ticker with lower weight gets proportionally more
+    ajuste_por_classe = {s.classe: s.ajuste_recomendado for s in sugestoes_classe}
+
     sugestoes_ativo: list[SugestaoAtivo] = []
-    classes_com_compra = {s.classe for s in sugestoes_classe if s.ajuste_recomendado > Decimal("0")}
+    classes_com_compra = {s.classe for s in sugestoes_classe if s.ajuste_recomendado > _ZERO}
 
     for classe in classes_com_compra:
         tickers_classe = [p for p in posicoes if p.classe == classe]
@@ -88,33 +90,31 @@ def calcular_rebalanceamento(
             continue
 
         total_classe = sum(p.valor for p in tickers_classe)
-        ajuste_classe = next(
-            s.ajuste_recomendado for s in sugestoes_classe if s.classe == classe
-        )
+        ajuste_classe = ajuste_por_classe[classe]
         num_tickers = len(tickers_classe)
-
-        # Equal target weight within class: each ticker gets 1/n of total target
         target_por_ticker = Decimal("1") / Decimal(str(num_tickers))
 
-        for p in sorted(tickers_classe, key=lambda x: x.valor):
-            peso_intra = (p.valor / total_classe) if total_classe > Decimal("0") else Decimal("0")
-            # Deficit relative to equal-weight target determines buy priority
-            deficit = target_por_ticker - peso_intra
-            if deficit > Decimal("0"):
-                ajuste_ativo = ajuste_classe * deficit / sum(
-                    max(target_por_ticker - (t.valor / total_classe if total_classe > 0 else Decimal("0")), Decimal("0"))
-                    for t in tickers_classe
-                ) if any(
-                    target_por_ticker - (t.valor / total_classe if total_classe > 0 else Decimal("0")) > 0
-                    for t in tickers_classe
-                ) else Decimal("0")
-            else:
-                ajuste_ativo = Decimal("0")
+        # Pre-compute how much each ticker is below its equal-weight target
+        deficits = {
+            p.ticker: max(
+                target_por_ticker - (p.valor / total_classe if total_classe > _ZERO else _ZERO),
+                _ZERO,
+            )
+            for p in tickers_classe
+        }
+        total_deficit = sum(deficits.values())
 
+        for p in sorted(tickers_classe, key=lambda x: x.valor):
+            peso_intra = (p.valor / total_classe) if total_classe > _ZERO else _ZERO
+            deficit = deficits[p.ticker]
+            ajuste_ativo = (
+                ajuste_classe * deficit / total_deficit
+                if total_deficit > _ZERO else _ZERO
+            )
             sugestoes_ativo.append(SugestaoAtivo(
                 ticker=p.ticker,
                 classe=classe,
-                peso_intra_classe=peso_intra * 100,
+                peso_intra_classe=peso_intra * _HUNDRED,
                 ajuste_recomendado=ajuste_ativo,
             ))
 

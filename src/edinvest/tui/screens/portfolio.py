@@ -60,8 +60,7 @@ class PortfolioScreen(Screen):
         from edinvest.storage.portfolios_repo import PortfolioMetasRepo
         from edinvest.services.preco_medio import calcular_posicao
         from edinvest.services.rebalanceamento import PosicaoClasse, calcular_rebalanceamento
-        from edinvest.domain.operacao import TipoOperacao
-        from edinvest.domain.ativo import ClasseAtivo
+        from edinvest.domain.operacao import TIPOS_POSICAO
 
         ops_repo = OperacoesRepo(data_dir / "operacoes.csv")
         ativos_repo = AtivosRepo(data_dir / "ativos.csv")
@@ -72,16 +71,9 @@ class PortfolioScreen(Screen):
         cotacoes = {c.ticker: c for c in cotacoes_repo.get_all()}
         metas_list = metas_repo.get_metas(self._portfolio.id)
         metas = {m.classe: m.percentual for m in metas_list}
+        metas_por_str = {c.value: v for c, v in metas.items()}
 
-        tickers = {
-            op.ticker
-            for op in ops
-            if op.tipo in (
-                TipoOperacao.COMPRA, TipoOperacao.VENDA,
-                TipoOperacao.BONIFICACAO, TipoOperacao.DESDOBRAMENTO,
-                TipoOperacao.GRUPAMENTO,
-            )
-        }
+        tickers = {op.ticker for op in ops if op.tipo in TIPOS_POSICAO}
 
         table = self.query_one("#tabela-ativos", DataTable)
         total = Decimal("0")
@@ -110,15 +102,9 @@ class PortfolioScreen(Screen):
                 ))
 
         for ticker, classe_str, qtd, pm, preco, valor, var in rows:
-            peso = (valor / total * 100) if total > 0 else Decimal("0")
-            try:
-                classe_enum = next(
-                    (k for k in metas if k.value == classe_str), None
-                )
-                meta = metas.get(classe_enum, Decimal("0")) if classe_enum else Decimal("0")
-            except Exception:
-                meta = Decimal("0")
-            desvio = peso - meta if meta else Decimal("0")
+            peso = (valor / total * 100) if total > Decimal("0") else Decimal("0")
+            meta = metas_por_str.get(classe_str, Decimal("0"))
+            desvio = peso - meta
             sign = "+" if var >= 0 else ""
             table.add_row(
                 ticker, classe_str, f"{qtd:.0f}", f"{pm:.2f}",
@@ -127,7 +113,6 @@ class PortfolioScreen(Screen):
                 f"{meta:.1f}%", f"{desvio:+.1f}%",
             )
 
-        # Rebalancing suggestions
         if metas and posicoes_rebal:
             resultado = calcular_rebalanceamento(posicoes_rebal, metas)
             lines: list[str] = []
@@ -135,10 +120,10 @@ class PortfolioScreen(Screen):
                 ajuste = sug.ajuste_recomendado
                 if abs(ajuste) < Decimal("0.01"):
                     continue
-                if ajuste > 0:
-                    cor, sinal, acao = "green", "+", "COMPRAR"
+                if ajuste > Decimal("0"):
+                    cor, acao = "green", "COMPRAR"
                 else:
-                    cor, sinal, acao = "red", "", "VENDER"
+                    cor, acao = "red", "VENDER"
                 lines.append(
                     f"[{cor}]{sug.classe.value:<10} {acao} R$ {abs(ajuste):>10,.2f}"
                     f"  (atual {sug.peso_atual:.1f}% → meta {sug.meta:.1f}%)[/{cor}]"

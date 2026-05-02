@@ -12,6 +12,13 @@ class TipoOperacao(str, Enum):
     GRUPAMENTO = "GRUPAMENTO"
 
 
+TIPOS_POSICAO: frozenset["TipoOperacao"] = frozenset({
+    TipoOperacao.COMPRA, TipoOperacao.VENDA,
+    TipoOperacao.BONIFICACAO, TipoOperacao.DESDOBRAMENTO,
+    TipoOperacao.GRUPAMENTO,
+})
+
+
 @dataclass(frozen=True)
 class Operacao:
     id: str

@@ -62,8 +62,7 @@ class HomeScreen(Screen):
         from edinvest.storage.operacoes_repo import OperacoesRepo
         from edinvest.storage.ativos_repo import AtivosRepo
         from edinvest.storage.cotacoes_cache import CotacoesCacheRepo
-        from edinvest.services.preco_medio import calcular_posicao
-        from edinvest.domain.operacao import TipoOperacao
+        from edinvest.services.consolidacao import consolidar
 
         portfolios_repo = PortfoliosRepo(data_dir / "portfolios.csv")
         operacoes_repo = OperacoesRepo(data_dir / "operacoes.csv")
@@ -71,51 +70,23 @@ class HomeScreen(Screen):
         cotacoes_repo = CotacoesCacheRepo(data_dir / "cotacoes_cache.csv")
 
         portfolios = portfolios_repo.get_all()
-        cotacoes = {c.ticker: c for c in cotacoes_repo.get_all()}
+        todos_ops = operacoes_repo.get_all()
+        ativos = {a.ticker: a for a in ativos_repo.get_all()}
+        cotacoes = {c.ticker: c.preco for c in cotacoes_repo.get_all()}
+
+        resultado = consolidar(portfolios, todos_ops, ativos, cotacoes)
 
         port_table = self.query_one("#tabela-portfolios", DataTable)
         classes_table = self.query_one("#tabela-classes", DataTable)
 
-        total = Decimal("0")
-        portfolio_values: list[tuple[str, Decimal]] = []
-        class_values: dict[str, Decimal] = {}
+        port_nome = {p.id: p.nome for p in portfolios}
+        for pid, valor in resultado.por_portfolio.items():
+            port_table.add_row(port_nome.get(pid, pid), f"{valor:,.2f}")
 
-        for portfolio in portfolios:
-            ops = operacoes_repo.get_by_portfolio(portfolio.id)
-            tickers = {
-                op.ticker
-                for op in ops
-                if op.tipo in (
-                    TipoOperacao.COMPRA, TipoOperacao.VENDA,
-                    TipoOperacao.BONIFICACAO, TipoOperacao.DESDOBRAMENTO,
-                    TipoOperacao.GRUPAMENTO,
-                )
-            }
-
-            port_valor = Decimal("0")
-            for ticker in tickers:
-                ticker_ops = [op for op in ops if op.ticker == ticker]
-                posicao = calcular_posicao(ticker_ops)
-                if posicao.quantidade <= Decimal("0"):
-                    continue
-                quote = cotacoes.get(ticker)
-                preco = quote.preco if quote else Decimal("0")
-                valor = posicao.quantidade * preco
-                port_valor += valor
-
-                ativo = ativos_repo.get_by_ticker(ticker)
-                classe = ativo.classe.value if ativo else "OUTRO"
-                class_values[classe] = class_values.get(classe, Decimal("0")) + valor
-
-            portfolio_values.append((portfolio.nome, port_valor))
-            total += port_valor
-
-        for nome, valor in portfolio_values:
-            port_table.add_row(nome, f"{valor:,.2f}")
-
+        total = resultado.total
         barras_lines: list[str] = []
-        for classe, valor in sorted(class_values.items()):
-            peso = (valor / total * 100) if total > 0 else Decimal("0")
+        for classe, valor in sorted(resultado.por_classe.items()):
+            peso = (valor / total * 100) if total > Decimal("0") else Decimal("0")
             classes_table.add_row(classe, f"{valor:,.2f}", f"{peso:.1f}%")
             cor = _CORES_CLASSE.get(classe, "white")
             barra = _barra_ascii(peso)
@@ -124,9 +95,7 @@ class HomeScreen(Screen):
             )
 
         if barras_lines:
-            self.query_one("#barras-classes", Label).update(
-                "\n".join(barras_lines)
-            )
+            self.query_one("#barras-classes", Label).update("\n".join(barras_lines))
 
         self.query_one("#patrimonio-total", Label).update(
             f"Patrimônio Total: R$ {total:,.2f}"

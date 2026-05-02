@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 
 from edinvest.domain.ativo import Ativo
-from edinvest.domain.operacao import Operacao, TipoOperacao
+from edinvest.domain.operacao import Operacao, TIPOS_POSICAO
 from edinvest.domain.portfolio import Portfolio
 from edinvest.services.preco_medio import calcular_posicao
 
@@ -31,18 +31,14 @@ def consolidar(
 
     for portfolio in portfolios:
         ops = ops_por_portfolio.get(portfolio.id, [])
-        tickers = {
-            op.ticker for op in ops
-            if op.tipo in (
-                TipoOperacao.COMPRA, TipoOperacao.VENDA,
-                TipoOperacao.BONIFICACAO, TipoOperacao.DESDOBRAMENTO,
-                TipoOperacao.GRUPAMENTO,
-            )
-        }
+
+        ops_por_ticker: dict[str, list[Operacao]] = defaultdict(list)
+        for op in ops:
+            if op.tipo in TIPOS_POSICAO:
+                ops_por_ticker[op.ticker].append(op)
 
         port_total = Decimal("0")
-        for ticker in tickers:
-            ticker_ops = [op for op in ops if op.ticker == ticker]
+        for ticker, ticker_ops in ops_por_ticker.items():
             posicao = calcular_posicao(ticker_ops)
             if posicao.quantidade <= Decimal("0"):
                 continue
