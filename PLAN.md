@@ -218,7 +218,7 @@ Usar **Decimal** (não float) para todos os valores monetários. Usar **datetime
 
 ---
 
-## Fase 7 — Imposto de Renda
+## Fase 7 — Imposto de Renda ✅ CONCLUÍDA
 
 **Objetivo:** apuração mensal fiel às regras 7.2–7.5 do PRD, com relatório CSV pronto para base de DARF.
 
