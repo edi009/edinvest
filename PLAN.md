@@ -195,7 +195,7 @@ Usar **Decimal** (não float) para todos os valores monetários. Usar **datetime
 
 ---
 
-## Fase 6 — Importadores (B3 CSV + Itaú PDF)
+## Fase 6 — Importadores (B3 CSV + Itaú PDF) ✅ CONCLUÍDA
 
 **Objetivo:** ingestão automatizada de dados reais, com revisão antes de persistir.
 

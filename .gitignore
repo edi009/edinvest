@@ -44,3 +44,7 @@ dist/
 
 # Diretórios
 examples/
+
+# Arquivos com dados sensíveis
+tests/parsers/fixtures/*.pdf
+tests/parsers/fixtures/*.xlsx
