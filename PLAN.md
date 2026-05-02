@@ -155,7 +155,7 @@ Usar **Decimal** (não float) para todos os valores monetários. Usar **datetime
 
 ---
 
-## Fase 4 — Cotações (BRAPI + cache + fallback)
+## Fase 4 — Cotações (BRAPI + cache + fallback) ✅ CONCLUÍDA
 
 **Objetivo:** atualização automática de cotações com resiliência a falha de API.
 
