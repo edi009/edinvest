@@ -20,7 +20,11 @@ def main() -> None:
     if args == ["cotacoes", "refresh"]:
         _cmd_cotacoes_refresh()
         return
-    print(f"edinvest v{__version__}")
+    if args == ["--version"]:
+        print(f"edinvest v{__version__}")
+        return
+    from edinvest.tui.app import EdinvestApp
+    EdinvestApp().run()
 
 
 if __name__ == "__main__":

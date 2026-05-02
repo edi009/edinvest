@@ -173,7 +173,7 @@ Usar **Decimal** (não float) para todos os valores monetários. Usar **datetime
 
 ---
 
-## Fase 5 — TUI skeleton (Textual)
+## Fase 5 — TUI skeleton (Textual) ✅ CONCLUÍDA
 
 **Objetivo:** navegação funcional entre telas com dados já existentes; cada tela ainda pode ser stub, mas o chassi roda.
 
