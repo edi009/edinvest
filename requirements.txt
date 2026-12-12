@@ -1,7 +1,0 @@
-requests
-yfinance
-textual
-rich
-pdfplumber
-pandas
-openpyxl
